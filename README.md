@@ -1,5 +1,7 @@
 # background-job-system
 
+[![CI](https://github.com/mueezahmed455/background-job-system/actions/workflows/ci.yml/badge.svg)](https://github.com/mueezahmed455/background-job-system/actions/workflows/ci.yml)
+
 Minimal, zero-dependency background job scheduler and dead-letter queue (DLQ) engine running on Node.js v24 native TypeScript (erasable syntax only).
 
 ## Features
