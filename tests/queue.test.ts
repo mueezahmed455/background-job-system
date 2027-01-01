@@ -38,7 +38,7 @@ test('enqueue deduplicates by idempotencyKey without double-scheduling', () => {
   });
   const duplicate = queue.enqueue({
     type: 'billing.charge',
-    payload: { orderId: 'ord-1', amount: 999 },
+    payload: { orderId: 'ord-1' },
     idempotencyKey: 'charge-ord-1',
     runAtMs: 500,
   });
@@ -64,6 +64,44 @@ test('enqueue deduplicates by idempotencyKey without double-scheduling', () => {
   assert.equal(afterComplete.deduplicated, true);
   assert.equal(afterComplete.jobId, first.jobId);
   assert.equal(afterComplete.status, 'completed');
+});
+
+test('enqueue rejects conflicting type or payload for an existing idempotencyKey', () => {
+  const queue = new JobQueue();
+  const first = queue.enqueue({
+    type: 'billing.charge',
+    payload: { orderId: 'ord-1', amount: 100 },
+    idempotencyKey: 'charge-ord-1',
+  });
+
+  // Same key, type, and deep-equal payload (different key order) deduplicates cleanly.
+  const reordered = queue.enqueue({
+    type: 'billing.charge',
+    payload: { amount: 100, orderId: 'ord-1' },
+    idempotencyKey: 'charge-ord-1',
+  });
+  assert.equal(reordered.deduplicated, true);
+  assert.equal(reordered.jobId, first.jobId);
+
+  assert.throws(
+    () =>
+      queue.enqueue({
+        type: 'email.send',
+        payload: { orderId: 'ord-1', amount: 100 },
+        idempotencyKey: 'charge-ord-1',
+      }),
+    /idempotency key.*different/i,
+  );
+  assert.throws(
+    () =>
+      queue.enqueue({
+        type: 'billing.charge',
+        payload: { orderId: 'ord-1', amount: 999 },
+        idempotencyKey: 'charge-ord-1',
+      }),
+    /idempotency key.*different/i,
+  );
+  assert.equal(queue.stats().total, 1);
 });
 
 test('delayed scheduling holds jobs until runAtMs and orders FIFO on ties', () => {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { computeBackoffMs } from './backoff.ts';
 import type { JitterFn } from './backoff.ts';
 
@@ -108,6 +109,14 @@ export class JobQueue {
       const existingId = this.#idempotencyIndex.get(input.idempotencyKey);
       if (existingId !== undefined) {
         const existing = this.#jobs.get(existingId)!;
+        if (
+          existing.type !== input.type ||
+          !isDeepStrictEqual(existing.payload, input.payload)
+        ) {
+          throw new Error(
+            `Idempotency key "${input.idempotencyKey}" already used with a different type or payload`,
+          );
+        }
         return { jobId: existing.id, deduplicated: true, status: existing.status };
       }
     }
